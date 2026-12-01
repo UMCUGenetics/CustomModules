@@ -5,11 +5,10 @@
 #' @param peakgroup_list: Peak group list (matrix)
 #' @param hmdb_part: Matrix of metabolites , part of the HMDB (matrix)
 #' @param z_score: Value indicating whether Z-scores have been calculated (integer)
-#' @param adducts_dataset: Adducts to be used for all metabolites in dataset (vector of strings)
 #' @param adducts_colname: Column name for column containing adduct information (string)
 #'
 #' @return adductsum: peak group list with summed intensities (matrix)
-sum_intensities_adducts_perclass <- function(peakgroup_list, hmdb_part, z_score, adducts_dataset, adducts_colname) {
+sum_intensities_adducts_perclass <- function(peakgroup_list, hmdb_part, z_score, adducts_colname) {
   hmdb_part_info <- cbind(HMDB_id = rownames(hmdb_part), 
                           CompoundName = hmdb_part[, "CompoundName"],
                           adducts = hmdb_part[, adducts_colname])
