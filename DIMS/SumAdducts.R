@@ -43,5 +43,5 @@ adducts_neg <- as.numeric(strsplit(adducts_neg, ",")[[1]])
 batch_number <- strsplit(basename(hmdbpart_main_file), ".", fixed = TRUE)[[1]][2]
 
 # Sum adducts and save output
-adductsum <- sum_intensities_adducts_perclass(peakgroup_list, hmdb_main_part, z_score, adducts, adducts_colname)
+adductsum <- sum_intensities_adducts_perclass(peakgroup_list, hmdb_main_part, z_score, adducts_colname)
 save(adductsum, file = paste(scanmode, "_", batch_number, "_SummedAdducts.RData", sep = ""))
