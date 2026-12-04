@@ -28,6 +28,10 @@ case_label <- "P"
 perc <- 5
 # Z-score for removing outliers with grubbs test
 outlier_threshold <- 2
+# Define fixed columns
+fixed_columns <- c("HMDB_name_all", "name", "HMDB_code", "relevance", "descr", "origin", "fluids", 
+                   "HMDB_name", "HMDB_ID_all", "sec_HMDB_ID", "HMDB_key", "sec_HMDB_ID_rlvnc", "tissue", 
+                   "disease", "pathway", "monositopic_mass", "molecular_formula")   
 
 # Load HMDB rlvnc table
 load(hmdb_rlvc_file)
@@ -92,7 +96,7 @@ if (z_score == 1) {
   intensity_col_ids <- get_intensity_col_index(peakgroup_list_filtered_zscores, control_label, case_label)
   control_col_idx <- get_intensity_col_index(peakgroup_list_filtered_zscores, control_label, "none")
   # Create Excel for biologically relevant metabolites
-  create_excel_output(peakgroup_list_filtered_zscores, intensity_col_ids, "", z_score, project)
+  create_excel_output(peakgroup_list_filtered_zscores, intensity_col_ids, "", z_score, project, patient_ID = "", keep_plots = TRUE)
   # Save peakgroup_list for GenerateQC step
   save(peakgroup_list_filtered_zscores, file = "peakgrouplist.RData")
   # Output filtered metabolites after removal of outliers
@@ -105,8 +109,49 @@ if (z_score == 1) {
   peakgroup_list_zscores <- calculate_zscores(peakgroup_list_filtered, "_Zscore", NULL, control_label, case_label)
   # Output metabolites filtered on relevance
   save_to_rdata_and_txt(peakgroup_list_zscores, "AdductSums_filtered_Zscores")
+  
+  # Extract all diagnostic patient IDs from peakgroup dataset
+  all_colnames <- colnames(peakgroup_list)
+  all_patients <- all_colnames[grep("P" , colnames(peakgroup_list))] 
+  all_diagnostic_patients <- all_patients[is_diagnostic_patients(all_patients)]
+  all_diagnostic_patients
+  # Create output directories for plots and patient-specific excel files
+  file_path_plots <- paste0(getwd(), "/plots") 
+  patient_folder <- file.path(getwd(), paste0(Sys.Date(), "_patiënt_excel_files"))
+  dir.create(patient_folder, showWarnings = TRUE)
+  # Determine plot column dimensions for excel workbook
+  plot_width <- length(intensity_col_ids) * 15                      
+  col_width <- plot_width * 2         
+  
+  # Create per patient separate excel files
+  # Loop through diagnostic patients
+  for (patient_ID in all_diagnostic_patients) {
+    # Remove excess information after patient ID
+    patient_ID_clean <- gsub("\\..*", "", patient_ID)
+    # Create Excel for biologically relevant metabolites   
+    create_excel_output(peakgroup_list_filtered_zscores, intensity_col_ids, "", z_score, project, patient_ID, keep_plots = TRUE)     
+    
+    col_Zscore <- paste0(patient_ID, "_Zscore")
+    # Prepare data structure
+    data_per_file <- peakgroup_list_filtered_zscores %>% select(any_of(fixed_columns), all_of(paste0(patient_ID, "_Zscore"))) 
+    data_per_file <- data_per_file %>% relocate(paste0(patient_ID, "_Zscore"))
+    data_per_file <- cbind(plots = NA, data_per_file)                                               
+    # Create excel file per diagnostic patient with patient specific filename
+    file_name_patients <- file.path(patient_folder, paste0(patient_ID, ".xlsx"))
+    wb_intensities <- openxlsx::createWorkbook("AdductSums")
+    pos_neg_seperate <- subset_patient_ID_Zscore(data_per_file, col_Zscore)
+    wb_intensities <- make_excel_sheets(wb_intensities, pos_neg_seperate$positive, "pos_Zscores") 
+    wb_intensities <- make_excel_sheets(wb_intensities, pos_neg_seperate$negative, "neg_Zscores")
+    wb_intensities <- add_plots_to_sheet(wb_intensities, pos_neg_seperate$positive, "pos_Zscores", file_path_plots, col_width, patient_ID_clean)
+    wb_intensities <- add_plots_to_sheet(wb_intensities, pos_neg_seperate$negative, "neg_Zscores", file_path_plots, col_width, patient_ID_clean)
+    #wb_intensities <- subset_patient_ID_Zscore(wb_intensities, pos_neg_seperate, col_Zscore, file_path_plots, col_width, patient_ID_clean)
+    #add_plots_to_sheet(wb_intensities, data_per_file, sheetname, file_path_plots, col_width, patient_ID_clean)
+    openxlsx::saveWorkbook(wb_intensities, file_name_patients, overwrite = TRUE)
+    unlink(file_path_plots, recursive = TRUE)
+    rm(wb_intensities)
+  } 
 } else if (z_score == 0) {
-  create_excel_output(peakgroup_list_filtered, intensity_col_ids, "", z_score, project)
+  create_excel_output(peakgroup_list_filtered, intensity_col_ids, "", z_score, project, patient_ID = "", keep_plots = TRUE)
 }
 
 ## Helix output
@@ -150,4 +195,4 @@ if (z_score == 1) {
 }
 
 # Create Excel for Helix
-create_excel_output(peakgroup_list_helix, intensity_col_ids, "Helix_", z_score, project)
+create_excel_output(peakgroup_list_helix, intensity_col_ids, "Helix_", z_score, project, patient_ID = "", keep_plots = TRUE)
