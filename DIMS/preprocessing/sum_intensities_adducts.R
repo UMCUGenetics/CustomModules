@@ -8,7 +8,7 @@
 #' @param adducts_colname: Column name for column containing adduct information (string)
 #'
 #' @return adductsum: peak group list with summed intensities (matrix)
-sum_intensities_adducts_perclass <- function(peakgroup_list, hmdb_part, z_score, adducts_colname) {
+sum_intensities_adducts <- function(peakgroup_list, hmdb_part, z_score, adducts_colname) {
   hmdb_part_info <- cbind(HMDB_id = rownames(hmdb_part), 
                           CompoundName = hmdb_part[, "CompoundName"],
                           adducts = hmdb_part[, adducts_colname])
