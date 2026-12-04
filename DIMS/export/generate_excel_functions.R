@@ -184,14 +184,24 @@ intensities_df_to_long_format <- function(intensities_df, row_index) {
   return(intensities_df_long)
 }
 
-#' Create a plot of intensities of samples for Excel
+#' Create a plot of intensities of samples for Excel per metabolite
 #' Use boxplot if group size is above 2, otherwise use a dash/line
-#'
+#' Reorder samples so that the patient is always displayed first and with a different colour
+#' 
 #' @param intensities_df_long: Dataframe with on each row a sample and its intensity (matrix)
 #' @param hmdb_id: HMDB ID of the selected metabolite (string)
+#' @param patient_ID_clean: ID of patient of interest, displayed first on the x-axis of the plot
 #'
 #' @returns boxplot_object: ggplot2 object containing the plot of intensities
-create_boxplot <- function(intensities_df_long, hmdb_id) {
+create_boxplot <- function(intensities_df_long, hmdb_id, patient_ID_clean) { 
+  intensities_df_long$Samples <- factor(
+    intensities_df_long$Samples,
+    levels = c(
+      patient_ID_clean,
+      setdiff(unique(intensities_df_long$Samples), patient_ID_clean)
+    )
+  )
+  
   boxplot_object <- ggplot(intensities_df_long, aes(Samples, Intensities)) +
     geom_boxplot(data = subset(intensities_df_long, group_size > 2), aes(fill = type)) +
     geom_point(
@@ -200,8 +210,8 @@ create_boxplot <- function(intensities_df_long, hmdb_id) {
       size = 10,
       aes(colour = type, fill = type)
     ) +
-    scale_fill_manual(values = c("Control" = "green", "Patients" = "#b20000")) +
-    scale_color_manual(values = c("Control" = "black", "Patients" = "#b20000")) +
+    scale_fill_manual(values = c("Control" = "green", "Patients" = "#b20000", "patient_interest" = "blue")) +
+    scale_color_manual(values = c("Control" = "black", "Patients" = "#b20000", "patient_interest" = "blue")) +
     theme(
       legend.position = "none",
       axis.text = element_text(size = 12, face = "bold"),
@@ -211,7 +221,7 @@ create_boxplot <- function(intensities_df_long, hmdb_id) {
       panel.background = element_rect(fill = "white", colour = "black")
     ) +
     ggtitle(hmdb_id)
-
+  
   return(boxplot_object)
 }
 
@@ -233,12 +243,13 @@ save_plot_to_excel_workbook <- function(excel_workbook,
                                         hmdb_id,
                                         plot_width,
                                         col_width,
-                                        start_row_index) {
+                                        start_row_index,
+                                        patient_ID_clean) {
   plot.new()
-  tmp_png <- paste0(file_path, hmdb_id, ".png")
+  tmp_png <- paste0(file_path, hmdb_id, patient_ID_clean, ".png")
   png(filename = tmp_png, width = plot_width, height = 300)
 
-  boxplot <- create_boxplot(intensities_df, hmdb_id)
+  boxplot <- create_boxplot(intensities_df, hmdb_id, patient_ID_clean)
 
   print(boxplot)
   dev.off()
@@ -279,14 +290,19 @@ get_intensity_col_index <- function(peakgroup_list, control_label = "C", case_la
   return(intensity_indices)
 }
 
-#' Create an Excel workbook
+#' Create an Excel workbook per patient
+#' Create two sheets per file: one for the positive Z-scores and one for the negative Z-scores
 #'
 #' @param peakgroup_list: Dataframe with intensities for all samples (matrix)
 #' @param intensity_col_ids: Indices for intensity columns (vector of integers)
 #' @param prefix: Prefix to insert before file name (string)
 #' @param z_score: Boolean number indicating whether Z-scores should be calculated (integer)
 #' @param project: Name of dataset (string)
-create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", z_score = 0, project) {
+#' @param patient_ID: Contains the patient ID for creating patient-specific output (string)
+#' @param keep_plots: Indicates whether the temp plot directory should be kept after workbook creation
+create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", z_score = 0, project, patient_ID = "", keep_plots = FALSE) {    
+  # Remove excess information after patient ID
+  patient_ID_clean <- gsub("\\..*", "", patient_ID)
   # Set up
   if (prefix == "Drugs_") {
     plotdir <- "plots_drugs"
@@ -307,9 +323,9 @@ create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", 
   # Round Z-scores to three decimals
   zscore_cols <- grep("_Zscore", colnames(peakgroup_list))
   peakgroup_list[zscore_cols] <- round(peakgroup_list[zscore_cols], 3)
-
+  # Open excel worksheet 
   openxlsx::addWorksheet(wb_intensities, sheetname)
-
+  
   # Add Z-scores and create plots
   if (z_score == 1) {
     dir.create(plotdir, showWarnings = FALSE)
@@ -320,23 +336,29 @@ create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", 
     intensities_df$HMDB_key <- rownames(peakgroup_list)
     # Add a column for plots
     peakgroup_list <- cbind(plots = NA, peakgroup_list)
-
+    
+    # Convert metabolite to long format and label patient of interest
     for (row_index in seq_len(nrow(intensities_df))) {
       # Get HMDB ID
       hmdb_id <- intensities_df %>%
         slice(row_index) %>%
         pull(HMDB_key)
-
+      
       # Transform dataframe to long format
       intensities_df_long <- intensities_df_to_long_format(intensities_df, row_index)
-
-      # Set plot width to 40 times the number of samples
-      plot_width <- length(unique(intensities_df_long$Samples)) * 40
-      col_width <- plot_width * 2
-
-      # Remove postive controls and SST mix samples, (e.g. P1001, P1002, P1003, P1005)
-      intensities_df_long <- intensities_df_long %>% filter(!grepl("^P[0-9]{4}$", Samples))
-
+      
+      #Determine plot column dimensions for excel workbook
+      plot_width <- length(intensity_col_ids) * 15                      
+      col_width <- plot_width * 2                                       
+      
+      # Select row of patient of interest
+      select_row <- which(intensities_df_long[, "Samples"] == patient_ID_clean)
+      intensities_df_long[select_row, "type"] <- "patient_interest"
+      
+      # Remove positive controls and SST mix samples, (e.g. P1001, P1002, P1003, P1005)
+      intensities_df_long <- intensities_df_long %>% 
+        filter(!grepl("^P[0-9]{4}$", Samples))
+      # Add plots to excel worksheet
       start_row_index <- row_index + 1
       save_plot_to_excel_workbook(
         wb_intensities,
@@ -346,8 +368,10 @@ create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", 
         hmdb_id,
         plot_width,
         col_width,
-        start_row_index
+        start_row_index,
+        patient_ID_clean         
       )
+      # Add dimensions of excel worksheet
     }
     wb_intensities <- set_row_height_col_width_wb(
       wb_intensities,
@@ -357,7 +381,7 @@ create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", 
       col_width,
       plots_present = TRUE
     )
-
+    
     # Reorder outlist for Excel file
     peakgroup_list <- peakgroup_list %>%
       relocate(c(HMDB_code, HMDB_name_all, avg_ctrls, sd_ctrls), .after = plots) %>%
@@ -373,23 +397,78 @@ create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", 
     if (!any(grepl("HMDB_code", colnames(peakgroup_list)))) {
       peakgroup_list$HMDB_code <- rownames(peakgroup_list)
     }
-    wb_intensities <- set_row_height_col_width_wb(
-      wb_intensities,
-      sheetname,
-      nrow(peakgroup_list),
-      ncol(peakgroup_list),
-      plot_width = NULL,
-      plots_present = FALSE
+    wb_intensities <- set_row_height_col_width_wb(wb_intensities, sheetname, nrow(peakgroup_list), 
+                                                  ncol(peakgroup_list), plot_width = NULL, plots_present = FALSE
     )
     peakgroup_list <- peakgroup_list %>%
       relocate(c(HMDB_name, HMDB_name_all, HMDB_code, HMDB_ID_all, sec_HMDB_ID))
     colnames(peakgroup_list) <- gsub("H_Name", "Name", colnames(peakgroup_list))
   }
-
+  
   # Write Excel file
-  openxlsx::writeData(wb_intensities, sheet = 1, peakgroup_list, startCol = 1)
+  openxlsx::writeData(wb_intensities, sheet = sheetname, peakgroup_list, startCol = 1)
   openxlsx::saveWorkbook(wb_intensities, paste0(prefix, project, ".xlsx"), overwrite = TRUE)
   rm(wb_intensities)
-  unlink(plotdir, recursive = TRUE)
+  if (!keep_plots) unlink(plotdir, recursive = TRUE)  
 }
 
+#' Check for Diagnostics patients with correct patient number (e.g. starting with "P2024M")
+#'
+#' @param patient_column: a column from dataframe with IDs (character vector)
+#'
+#' @return: a logical vector with TRUE or FALSE for each element (vector)
+is_diagnostic_patients <- function(patient_column) {
+  diagnostic_patients <- grepl("^P[0-9]{4}M", patient_column)
+  return(diagnostic_patients)
+}
+
+#' Make separate lists for positive and negative Z-scores
+#' Make positive Z-scores descending
+#' Make negative Z-scores ascending
+#'
+#' @param data_per_file Data frame containing metabolite information and patient specific Z-scores (matrix)
+#' @param col_Zscore Column containing Z-scores of patient of interest (string)
+subset_patient_ID_Zscore <- function(data_per_file, col_Zscore) {
+  subset_patient_ID_Zscore_pos <- data_per_file %>% 
+    filter(.data[[col_Zscore]] > 0) %>% 
+    arrange(desc(.data[[col_Zscore]]))
+  subset_patient_ID_Zscore_neg <- data_per_file %>% 
+    filter(.data[[col_Zscore]] <= 0) %>% 
+    arrange(.data[[col_Zscore]])
+  list(positive = subset_patient_ID_Zscore_pos, negative = subset_patient_ID_Zscore_neg)
+}
+
+#' Create Excel worksheet
+#' 
+#' @param wb_intensities Excel workbook (S4 object)
+#' @param data_subset Data frame containing data that will be written to Excel sheet (matrix)
+#' @param sheetname Name of the sheet where the plots are to be placed (string)
+make_excel_sheets <- function(wb_intensities, data_subset, sheetname){
+  openxlsx::addWorksheet(wb_intensities, sheetname)
+  writeData(wb_intensities, sheet = sheetname, x = data_subset)
+  return(wb_intensities)
+}
+
+#' Adds plots to the Excel file
+#' 
+#' @param wb_intensities Excel workbook (S4 object)
+#' @param data_subset Data frame containing data that will be written to Excel sheet (matrix)
+#' @param sheetname Name of the sheet where the plots are to be placed (string)
+#' @param file_path_plots Contains file to directory in which plots are saved  (string)
+#' @param col_width Width of the column that has the plots (integer)
+#' @param patient_ID_clean Contains the patient ID for creating patient-specific output (string)                             
+add_plots_to_sheet <- function(wb_intensities, data_subset, sheetname, file_path_plots, col_width, patient_ID_clean) {
+  
+  for (row_nr in 1:nrow(data_subset)) {
+    hmdb_id <- data_subset$HMDB_code[row_nr]
+    tmp_png <- file.path(file_path_plots, paste0("/plot_", hmdb_id, "_", patient_ID_clean, ".png"))
+    
+    # Add plots to excel worksheet
+    openxlsx::insertImage(wb_intensities, sheet = sheetname, tmp_png, startRow = row_nr + 1, 
+                          startCol = 1, height = 560, width = col_width, units = "px")
+  }
+  # Add dimensions of excel worksheet
+  wb_intensities <- set_row_height_col_width_wb(wb_intensities, sheet = sheetname, nrow(data_subset),
+                                                ncol(data_subset), col_width, plots_present = TRUE)
+  return(wb_intensities)
+}
