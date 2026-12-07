@@ -116,13 +116,13 @@ if (z_score == 1) {
   all_diagnostic_patients <- all_patients[is_diagnostic_patients(all_patients)]
   all_diagnostic_patients
   # Create output directories for plots and patient-specific excel files
-  file_path_plots <- paste0(getwd(), "/plots") 
-  patient_folder <- file.path(getwd(), paste0(Sys.Date(), "_patiënt_excel_files"))
-  dir.create(patient_folder, showWarnings = TRUE)
+  file_path_plots <- paste0("./plots") 
+  dir.create(file_path_plots)
+  patient_folder <- file.path("./patiënt_excel_files")
+  dir.create(patient_folder, showWarnings = FALSE)
   # Determine plot column dimensions for excel workbook
   plot_width <- length(intensity_col_ids) * 15                      
-  col_width <- plot_width * 2         
-  
+  col_width <- plot_width * 2  
   # Create per patient separate excel files
   # Loop through diagnostic patients
   for (patient_ID in all_diagnostic_patients) {
@@ -145,13 +145,12 @@ if (z_score == 1) {
     wb_intensities <- add_plots_to_sheet(wb_intensities, pos_neg_seperate$positive, "pos_Zscores", file_path_plots, col_width, patient_ID_clean)
     wb_intensities <- add_plots_to_sheet(wb_intensities, pos_neg_seperate$negative, "neg_Zscores", file_path_plots, col_width, patient_ID_clean)
     openxlsx::saveWorkbook(wb_intensities, file_name_patients, overwrite = TRUE)
-    unlink(file_path_plots, recursive = TRUE)
     rm(wb_intensities)
   } 
 } else if (z_score == 0) {
   create_excel_output(peakgroup_list_filtered, intensity_col_ids, "", z_score, project, patient_ID = "", keep_plots = TRUE)
 }
-
+unlink(file_path_plots, recursive = TRUE)
 ## Helix output
 # Get Helix IDs for extra Excel file
 metabolite_files <- list.files(

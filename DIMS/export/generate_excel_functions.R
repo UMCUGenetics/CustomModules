@@ -246,7 +246,7 @@ save_plot_to_excel_workbook <- function(excel_workbook,
                                         start_row_index,
                                         patient_ID_clean) {
   plot.new()
-  tmp_png <- paste0(file_path, hmdb_id, patient_ID_clean, ".png")
+  tmp_png <- file.path(file_path, paste0("plot_", hmdb_id, "_", patient_ID_clean, ".png"))
   png(filename = tmp_png, width = plot_width, height = 300)
 
   boxplot <- create_boxplot(intensities_df, hmdb_id, patient_ID_clean)
@@ -364,7 +364,7 @@ create_excel_output <- function(peakgroup_list, intensity_col_ids, prefix = "", 
         wb_intensities,
         sheetname,
         intensities_df_long,
-        paste0(plotdir, "/plot_"),
+        plotdir,
         hmdb_id,
         plot_width,
         col_width,
@@ -461,7 +461,7 @@ add_plots_to_sheet <- function(wb_intensities, data_subset, sheetname, file_path
   
   for (row_nr in 1:nrow(data_subset)) {
     hmdb_id <- data_subset$HMDB_code[row_nr]
-    tmp_png <- file.path(file_path_plots, paste0("/plot_", hmdb_id, "_", patient_ID_clean, ".png"))
+    tmp_png <- file.path(file_path_plots, paste0("plot_", hmdb_id, "_", patient_ID_clean, ".png"))
     
     # Add plots to excel worksheet
     openxlsx::insertImage(wb_intensities, sheet = sheetname, tmp_png, startRow = row_nr + 1, 
