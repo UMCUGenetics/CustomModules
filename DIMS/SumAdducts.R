@@ -30,7 +30,7 @@ hmdb_main_part <- get(load(hmdbpart_main_file))
 if (scanmode == "positive" && adducts_pos != "1,2") {
   hmdb_main_part$adducts_pos[hmdb_main_part$adducts_pos == "1,2"] <- adducts_pos
 } else if (scanmode == "negative" && adducts_neg != "1") {
-  hmdb_main_part$adducts_pos[hmdb_main_part$adducts_neg == "1"] <- adducts_neg
+  hmdb_main_part$adducts_neg[hmdb_main_part$adducts_neg == "1"] <- adducts_neg
 }
 
 # Get the number from the file name
