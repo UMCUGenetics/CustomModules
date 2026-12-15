@@ -8,6 +8,8 @@ process SumAdducts {
        path(hmdbpart_main_file)
        val(zscore)
        val(preprocessing_scripts_dir)
+       val(adducts_pos)
+       val(adducts_neg)
 
     output:
        path('*_SummedAdducts.RData')
@@ -17,6 +19,8 @@ process SumAdducts {
         Rscript ${projectDir}/CustomModules/DIMS/SumAdducts.R \
                 $hmdbpart_main_file \
                 $preprocessing_scripts_dir \
-                $zscore
+                $zscore \
+                $adducts_pos \
+                $adducts_pos
         """
 }
