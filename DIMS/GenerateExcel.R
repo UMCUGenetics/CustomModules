@@ -139,6 +139,6 @@ if (z_score == 1) {
     select(
       -c(HMDB_key, sec_HMDB_ID_rlvnc, name, relevance, descr, origin, fluids, tissue, disease, pathway, monositopic_mass, molecular_formula) #,
     ) 
-# Create Excel for LIMS
-create_excel_output(peakgroup_list_lims, intensity_col_ids, "LIMS_", z_score, project)
+  # Create Excel for LIMS
+  create_excel_output(peakgroup_list_lims, intensity_col_ids, "LIMS_", z_score, project)
 }
