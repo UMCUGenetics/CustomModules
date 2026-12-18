@@ -140,9 +140,9 @@ is_sum_selection <- c(
 threshold_is_dbs_neg <- c(15000, 200000, 130000, 18000, 50000)
 threshold_is_dbs_pos <- c(150000, 3300000, 1750000, 150000, 270000)
 threshold_is_dbs_sum <- c(1300000, 2500000, 500000, 1800000, 1400000)
-threshold_is_pl_neg  <- c(70000, 700000, 700000, 65000, 350000)
-threshold_is_pl_pos  <- c(1500000, 9000000, 3000000, 400000, 700000)
-threshold_is_pl_sum  <- c(8000000, 12500000, 2500000, 3000000, 4000000)
+threshold_is_pl_neg  <- c(50000, 400000, 350000, 55000, 165000)
+threshold_is_pl_pos  <- c(620000, 2200000, 900000, 150000, 300000)
+threshold_is_pl_sum  <- c(2000000, 2750000, 1200000, 1000000, 1300000)
 
 # Add minimal intensity lines based on matrix (DBS or Plasma) and machine mode (neg, pos, sum)
 if (dims_matrix == "DBS") {
