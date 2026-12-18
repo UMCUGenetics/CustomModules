@@ -23,6 +23,8 @@ options(digits = 16)
 
 # Load init_file: contains repl_pattern
 load(init_file)
+# determine maximum number of replicates from repl_pattern
+nr_replicates <- max(lengths(repl_pattern))
 
 # Load trim_params_file: contains trim_left_neg, trim_left_pos, trim_right_neg & trim_right_pos
 load(trim_params_filepath)
@@ -83,6 +85,8 @@ for (file in tic_files) {
 
 # Create a list with information for all TIC plots
 tic_plot_list <- list()
+# Empty plot
+blank_plot <- ggplot() + theme_void()
 plot_nr <-  0
 for (sample_nr in c(1:length(repl_pattern))) {
   tech_reps <- as.vector(unlist(repl_pattern[sample_nr]))
@@ -121,6 +125,13 @@ for (sample_nr in c(1:length(repl_pattern))) {
             axis.title = element_text(size = 4),
             plot.title = element_text(size = 6))
     tic_plot_list[[plot_nr]] <- tic_plot
+  }
+  # In case of fewer replicates, add blank plots
+  if (length(tech_reps) < nr_replicates) {
+    for (nr_empty in 1:(nr_replicates - length(tech_reps))) {
+      plot_nr <- plot_nr + 1
+      tic_plot_list[[plot_nr]] <- blank_plot
+    }
   }
 }
 
