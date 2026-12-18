@@ -55,6 +55,26 @@ expected_biomarkers_df <- expected_biomarkers_df %>%
 explanation_violin_plot <- readLines(file_explanation)
 data_previous_runs <- read.delim(file_previous_runs)
 
+# Load functions
+source(paste0(export_scripts_dir, "/generate_violin_plots_functions.R"))
+
+# Load dataframe with intensities and Z-scores for all samples
+intensities_zscore_df <- get(load("peakgrouplist.RData"))
+
+# Load dataframe with intensities and Z-scores for drug metabolites
+intensities_zscore_drugs_df <- get(load("Drugs_in_dataset.RData"))
+
+# Read input files
+metabolites_ratios_df <- read.csv(file_ratios_metabolites, sep = ";", stringsAsFactors = FALSE)
+expected_biomarkers_df <- read.csv(file_expected_biomarkers_iem, sep = ";", stringsAsFactors = FALSE)
+expected_biomarkers_df <- expected_biomarkers_df %>%
+  rename(
+    HMDB_code = HMDB.code,
+    HMDB_name = Metabolite
+  )
+explanation_violin_plot <- readLines(file_explanation)
+data_previous_runs <- read.delim(file_previous_runs)
+
 control_ids <- get_colnames_by_prefix(intensities_zscore_df, "C")
 patient_ids <- get_colnames_by_prefix(intensities_zscore_df, "P")
 patient_ids_drugs <- get_colnames_by_prefix(intensities_zscore_drugs_df, "P")

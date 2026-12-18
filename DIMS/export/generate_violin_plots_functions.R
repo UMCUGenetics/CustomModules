@@ -102,6 +102,13 @@ calculate_zscore_ratios <- function(metabolites_ratios_df, intensities_zscores_d
   mean_ratios_controls <- rep(0, nrow(metabolites_ratios_df))
   sd_ratios_controls <- rep(0, nrow(metabolites_ratios_df))
 
+  control_intensities_cols_index <- grep("^C[^_]*$", colnames(intensities_zscores_df), perl = TRUE)
+  samples_zscore_columns <- get_sample_ids_with_zscores(colnames(intensities_zscores_df), intensity_col_names)
+
+  # Initialize
+  mean_ratios_controls <- rep(0, nrow(metabolites_ratios_df))
+  sd_ratios_controls <- rep(0, nrow(metabolites_ratios_df))
+
   for (row_index in seq_len(nrow(metabolites_ratios_df))) {
     # Get a list of intensities for the numerator
     numerator_intensities <- get_intensities_fraction_side(
@@ -191,13 +198,15 @@ make_and_save_violin_plot_pdfs <- function(
 
     # For Diagnostics metabolites to be saved in Helix
     if (grepl("Diagnost", pdf_dir)) {
-      # get table that combines DIMS results with metabolite classes/Helix table
+      # Get table that combines DIMS results with metabolite classes/Helix table
       dims_lims_table <- prepare_lims_patient_data(metab_interest_patients, metab_list_all)
-      # check if run contains diagnostic patients (e.g. "P2024M")
+      # Check if run contains diagnostic patients (e.g. "P2024M")
       if (any(is_diagnostic_patients(dims_lims_table$Sample))) {
-        # transform dataframe for Helix output
+        # Transform dataframe for Helix output
         output_helix <- transform_metab_df_to_glims_df(protocol_name, dims_lims_table)
-        # save the DIMS Helix dataframe
+        # Round the Z-scores to 1 decimal
+        output_helix$Amount <- round(output_helix$Amount, 1)
+        # Save the DIMS Helix dataframe
         path_lims_file <- paste0("./output_GLIMS_", run_name, ".csv")
         write.csv(output_helix, path_lims_file, quote = FALSE, row.names = FALSE)
       }
@@ -208,6 +217,13 @@ make_and_save_violin_plot_pdfs <- function(
       if (grepl("Diagnost", pdf_dir)) {
         # Make list of metabolites that exceed alarm values for this patient
         top_metabs_patient <- get_top_metabolites_df(patient_id, dims_lims_table)
+        # For drugs: make list of top highest and lowest Z-scores for this patient
+        top_drugs_patient <- prepare_toplist(
+          patient_id,
+          zscore_pat_drugs_df,
+          number_of_metabolites$highest,
+          number_of_metabolites$lowest
+        )
         # For drugs: make list of top highest and lowest Z-scores for this patient
         top_drugs_patient <- prepare_toplist(
           patient_id,
@@ -355,7 +371,7 @@ get_data_per_metabolite_class <- function(
 #' @param list_metabolite_classes: list of tables with metabolites for LIMS and violin plots (list)
 #'
 #' @return df_zscores_to_lims: dataframe with patient data with only metabolites for LIMS and violin plots
-#'          with LIMS name, high/low Z-score cutoffs
+#'   with LIMS name, high/low Z-score cutoffs
 prepare_lims_patient_data <- function(list_dfs_metab_classes_zscores, list_metabolite_classes) {
   # Combine Z-scores of metab groups together
   metabolite_zscore_dataframe <- bind_rows(list_dfs_metab_classes_zscores)
@@ -524,8 +540,8 @@ is_diagnostic_patients <- function(patient_column) {
 
 #' Get the output dataframe for GLIMS
 #'
-#' @param protocol_name: protocol name (string)
-#' @param df_metabs_lims: dataframe with metabolite Z-scores for patients (dataframe)
+#' @param protocol_name: Protocol name (string)
+#' @param df_metabs_lims: Dataframe with metabolite Z-scores for patients (matrix)
 #'
 #' @return: dataframe with patient metabolite Z-scores in correct format for GLIMS
 transform_metab_df_to_glims_df <- function(protocol_name, df_metabs_lims) {
@@ -566,9 +582,9 @@ transform_metab_df_to_glims_df <- function(protocol_name, df_metabs_lims) {
 
 #' Adding labnummer and Onderzoeksnummer to a dataframe
 #'
-#' @param df_metabs_lims: dataframe with patient data to be uploaded to Helix
+#' @param df_metabs_lims: Dataframe with patient data to be uploaded to Helix (matrix)
 #'
-#' @return: dataframe with added labnummer and Onderzoeksnummer columns
+#' @return df_metabs_helix: Same dataframe with labnummer and Onderzoeksnummer columns (matrix)
 add_lab_id_and_onderzoeksnr <- function(df_metabs_lims) {
   # Remove "P" and ".1" from the Sample id
   df_metabs_lims <- df_metabs_lims %>%
@@ -576,6 +592,7 @@ add_lab_id_and_onderzoeksnr <- function(df_metabs_lims) {
       labnummer = stringr::str_remove_all(Sample, "^P|\\.[0-9]*"),
       Onderzoeksnummer = labnummer
     )
+  }
 
   return(df_metabs_lims)
 }

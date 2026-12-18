@@ -565,6 +565,9 @@ testthat::test_that("create_pdf_violin_plots: Create a pdf with a table of top m
   test_data_previous_runs <- NULL
   test_top_drugs_patient <- NULL
 
+  test_data_previous_runs <- NULL
+  test_top_drugs_patient <- NULL
+
   expect_silent(create_pdf_violin_plots(
     test_pdf_dir,
     test_patient_id,
