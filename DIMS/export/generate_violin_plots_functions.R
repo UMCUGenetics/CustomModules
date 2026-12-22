@@ -592,7 +592,6 @@ add_lab_id_and_onderzoeksnr <- function(df_metabs_lims) {
       labnummer = stringr::str_remove_all(Sample, "^P|\\.[0-9]*"),
       Onderzoeksnummer = labnummer
     )
-  }
 
   return(df_metabs_lims)
 }
