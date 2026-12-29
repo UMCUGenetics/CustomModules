@@ -137,3 +137,9 @@ dims_thresh <- c(rep(dims_thresh_pos, length(pos_times)), rep(dims_thresh_neg, l
 tic_intensity_persample <- cbind(round(raw_data@scantime, 2), raw_data@tic, round(dims_thresh, 0))
 colnames(tic_intensity_persample) <- c("retention_time", "tic_intensity", "threshold")
 write.table(tic_intensity_persample, file = paste0(techrep_name, "_TIC.txt"))
+
+# For scan plot PDF, store plot info into RData file
+plot_object_info <- xcms::plotScan(raw_data, which(raw_data@scantime == pos_times_pass[1]))
+colnames(plot_object_info) <- c("mz", "intensity")
+write.table(plot_object_info, file = paste0(techrep_name, "_scanplot.txt"))
+

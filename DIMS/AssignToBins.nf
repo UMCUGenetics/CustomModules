@@ -8,8 +8,9 @@ process AssignToBins {
        val(resolution)
 
     output:
-       path("${file_id}.RData"), emit: rdata_file
-       path("${file_id}_TIC.txt"), emit: tic_txt_file
+       path("${file_id}.RData"),        emit: rdata_file
+       path("${file_id}_TIC.txt"),      emit: tic_txt_file
+       path("${file_id}_scanplot.txt"), emit: scan_txt_file
 
     script:
         """
