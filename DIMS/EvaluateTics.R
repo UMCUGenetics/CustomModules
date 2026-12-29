@@ -41,7 +41,6 @@ if (highest_mz > 700) {
 
 # Find out which technical replicates are below the threshold
 remove_tech_reps <- find_bad_replicates(repl_pattern, thresh2remove)
-print(remove_tech_reps)
 
 # Negative scan mode
 remove_neg <- remove_tech_reps$neg
@@ -68,7 +67,6 @@ write.table(allsamples_techreps_both_scanmodes,
 
 # Generate TIC plots using all tic files
 tic_files <- list.files("./", full.names = TRUE, pattern = "*TIC.txt")
-all_samps <- sub("_TIC\\..*$", "", basename(tic_files))
 
 # Determine maximum intensity
 highest_tic_max <- 0
@@ -83,6 +81,8 @@ for (file in tic_files) {
 
 # Create a list with information for all TIC plots
 tic_plot_list <- list()
+# Empty plot
+blank_plot <- ggplot() + theme_void()
 plot_nr <-  0
 for (sample_nr in c(1:length(repl_pattern))) {
   tech_reps <- as.vector(unlist(repl_pattern[sample_nr]))
@@ -141,4 +141,55 @@ tic_plot_pdf <- marrangeGrob(
 # Save to file
 ggsave(filename = paste0(run_name, "_TICplots.pdf"),
        tic_plot_pdf, width = 21, height = 29.7, units = "cm")
+
+# Scan plot PDF
+scan_plot_files <- list.files("./", full.names = TRUE, pattern = "*scanplot.txt")
+scan_plot_list <- list()
+plot_nr <-  0
+for (sample_nr in c(1:length(repl_pattern))) {
+  tech_reps <- as.vector(unlist(repl_pattern[sample_nr]))
+  sample_name <- names(repl_pattern)[sample_nr]
+  for (file_nr in 1:length(tech_reps)) {
+    plot_nr <- plot_nr + 1
+    # if file with info for scan plot is present, create scan plot
+    if (any(grepl(paste0(tech_reps[file_nr], "_scanplot.txt"), scan_plot_files))) { 
+      scan_plot_info <- read.table(paste0(tech_reps[file_nr], "_scanplot.txt"))
+      # reduce the size of scan_plot_info by enforcing a threshold intensity
+      max_int <- max(scan_plot_info[, "intensity"])
+      scan_plot_info <- scan_plot_info[scan_plot_info[, "intensity"] > 0.01 * max_int, , drop = FALSE]
+      # m/z for PEG + Na noise peaks
+      mz_peg <- c(217.10457, 261.13071, 305.15692, 349.18304, 393.20926, 437.23545, 481.26162)
+      # m/z for glucose + Na, usually the peak with the highest intensity
+      mz_glucose <- 203.05260
+      scan_plot <- ggplot(scan_plot_info, aes(mz, intensity)) +
+        geom_line(linewidth = 0.3) +
+        geom_vline(xintercept = mz_peg, col = "cyan", linetype = 2, linewidth = 0.3) +
+        geom_vline(xintercept = mz_glucose, col = "brown", linetype = 2, linewidth = 0.3) +
+        labs(x = "m/z", y = "intensity", title = paste0(tech_reps[file_nr], "  ||  ", sample_name)) +
+        theme(axis.text = element_text(size = 4),
+              axis.title = element_text(size = 4),
+              plot.title = element_text(size = 6))
+      # put all plots into a list
+      scan_plot_list[[plot_nr]] <- scan_plot
+    } else {
+      scan_plot_list[[plot_nr]] <- blank_plot
+    }
+  }
+}
+
+# Put scan plots in matrix; use same layout as for TIC plots
+scan_plot_pdf <- marrangeGrob(
+  grobs = scan_plot_list,
+  nrow = 10, ncol = nr_replicates,
+  layout_matrix = layout,
+  top = quote(paste(
+    "Scan plots of run", run_name,
+    " \n colors: brown = glucose + Na, cyan = PEG + Na peaks \n ",
+    g, "/", npages
+  ))
+)
+
+# Save to file
+ggsave(filename = paste0(run_name, "_scan_plots.pdf"),
+       scan_plot_pdf, width = 21, height = 29.7, units = "cm")
 

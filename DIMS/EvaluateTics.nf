@@ -6,6 +6,7 @@ process EvaluateTics {
     input:
        path(rdata_file)
        path(tic_txt_files)
+       path(scan_txt_files)
        path(init_file)
        val(analysis_id)
        path(highest_mz_file)
@@ -20,6 +21,7 @@ process EvaluateTics {
        path('miss_infusions_negative.txt'), emit: miss_inf_neg
        path('miss_infusions_positive.txt'), emit: miss_inf_pos
        path('*_TICplots.pdf'),              emit: tic_plots_pdf
+       path('*_scan_plots.pdf'),            emit: scan_plots_pdf
 
     script:
         """
